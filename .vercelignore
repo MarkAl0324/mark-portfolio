@@ -1,0 +1,8 @@
+# Project notes and local tooling. The site serves the repo root as-is, so keep these off it.
+CLAUDE.md
+AGENTS.md
+TASKS.md
+.claude
+.playwright-mcp
+.ignore
+images/tools/README.md

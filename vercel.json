@@ -1,5 +1,11 @@
 {
   "buildCommand": null,
   "outputDirectory": ".",
-  "framework": null
+  "framework": null,
+  "redirects": [
+    { "source": "/proofolio/", "destination": "/proofolio", "permanent": false }
+  ],
+  "rewrites": [
+    { "source": "/proofolio", "destination": "/index.html" }
+  ]
 }
