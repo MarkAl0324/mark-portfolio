@@ -1,81 +1,52 @@
-// Tweaks panel — cycles between 3 aesthetic directions + accent hue
+// Light and dark switch. Replaces the old three-theme Tweaks panel.
+// No saved choice means the system setting decides (tokens.css handles that).
+// A click saves the opposite of whatever is showing now.
 
-const THEMES = [
-  {
-    id: "warm-editorial",
-    label: "Warm Editorial",
-    chips: ["#f6f3ee", "#b85a35", "#17150f"],
-  },
-  {
-    id: "paper-journal",
-    label: "Paper Journal",
-    chips: ["#f6f1e4", "#b67538", "#221b13"],
-  },
-  {
-    id: "ink-sand",
-    label: "Ink & Sand",
-    chips: ["#e9dfcc", "#5a3a1e", "#141008"],
-  },
-];
+function currentTheme() {
+  const forced = document.documentElement.getAttribute("data-theme");
+  if (forced === "light" || forced === "dark") return forced;
+  return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+}
 
-function TweaksPanel({ open, tweaks, setTweaks }) {
-  const set = (k, v) => {
-    const next = { ...tweaks, [k]: v };
-    setTweaks(next);
-    window.parent.postMessage({ type: "__edit_mode_set_keys", edits: { [k]: v } }, "*");
+function ThemeToggle() {
+  const [theme, setTheme] = React.useState(currentTheme);
+
+  React.useEffect(() => {
+    const mq = window.matchMedia("(prefers-color-scheme: dark)");
+    const onChange = () => setTheme(currentTheme());
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, []);
+
+  // The new theme spreads out in a circle from the switch (View Transitions, where the
+  // browser has them). Elsewhere, and with reduced motion, it simply swaps.
+  const flip = (e) => {
+    const next = theme === "dark" ? "light" : "dark";
+    const apply = () => {
+      document.documentElement.setAttribute("data-theme", next);
+      try { localStorage.setItem("theme", next); } catch (err) {}
+      ReactDOM.flushSync(() => setTheme(next));
+    };
+    if (!document.startViewTransition || !motionOK()) { apply(); return; }
+    const r = e.currentTarget.getBoundingClientRect();
+    const x = r.left + r.width / 2;
+    const y = r.top + r.height / 2;
+    const radius = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y));
+    const t = document.startViewTransition(apply);
+    t.ready.then(() => {
+      document.documentElement.animate(
+        { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${radius}px at ${x}px ${y}px)`] },
+        { duration: 600, easing: "cubic-bezier(.3,.7,.2,1)", pseudoElement: "::view-transition-new(root)" }
+      );
+    }).catch(() => {});
   };
 
+  const label = theme === "dark" ? "Switch to light mode" : "Switch to dark mode";
   return (
-    <div className={`tweaks-panel ${open ? "on" : ""}`}>
-      <header>
-        <span>Tweaks</span>
-        <span style={{ opacity: 0.6 }}>aesthetic</span>
-      </header>
-      <div className="body">
-        <div className="group">
-          <span className="t-lbl">Direction</span>
-          <div className="theme-opts">
-            {THEMES.map((t) => (
-              <button
-                key={t.id}
-                className={`theme-opt ${tweaks.theme === t.id ? "active" : ""}`}
-                onClick={() => set("theme", t.id)}
-              >
-                <div className="chips">
-                  {t.chips.map((c, i) => (
-                    <span key={i} className="chip" style={{ background: c }} />
-                  ))}
-                </div>
-                <span>{t.label}</span>
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div className="group">
-          <span className="t-lbl">Accent hue ({tweaks.accentHue}°)</span>
-          <input
-            type="range"
-            min="0"
-            max="360"
-            step="1"
-            value={tweaks.accentHue}
-            onChange={(e) => set("accentHue", Number(e.target.value))}
-          />
-        </div>
-
-        <div className="toggle-row">
-          <span>Handwritten flourishes</span>
-          <button
-            className={`switch ${tweaks.showHandDrawn ? "on" : ""}`}
-            onClick={() => set("showHandDrawn", !tweaks.showHandDrawn)}
-            aria-label="Toggle handwritten flourishes"
-          />
-        </div>
-      </div>
-    </div>
+    <button type="button" className="theme-btn" onClick={flip} aria-label={label} title={label}>
+      <Icon key={theme} name={theme === "dark" ? "sun" : "moon"} size={18} />
+    </button>
   );
 }
 
-window.TweaksPanel = TweaksPanel;
-window.THEMES = THEMES;
+window.ThemeToggle = ThemeToggle;
